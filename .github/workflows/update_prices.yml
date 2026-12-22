@@ -1,0 +1,65 @@
+name: Update Harga Emas MyGold
+
+on:
+  schedule:
+    # Jalan otomatis setiap hari pukul 10:00 WIB (03:00 UTC)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      antam_jual:
+        description: 'Manual Antam Jual (opsional, contoh: 2438000)'
+        required: false
+        type: string
+      antam_buyback:
+        description: 'Manual Antam Buyback (opsional, contoh: 2187000)'
+        required: false
+        type: string
+      galeri24_jual:
+        description: 'Manual Galeri24 Jual (opsional, contoh: 2338000)'
+        required: false
+        type: string
+      galeri24_buyback:
+        description: 'Manual Galeri24 Buyback (opsional, contoh: 2180000)'
+        required: false
+        type: string
+      ubs_jual:
+        description: 'Manual UBS Jual (opsional, contoh: 2278000)'
+        required: false
+        type: string
+      ubs_buyback:
+        description: 'Manual UBS Buyback (opsional, contoh: 2140000)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil isi repository
+        uses: actions/checkout@v4
+
+      - name: Siapkan Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Jalankan robot harga emas
+        env:
+          MANUAL_ANTAM_JUAL: ${{ inputs.antam_jual }}
+          MANUAL_ANTAM_BUYBACK: ${{ inputs.antam_buyback }}
+          MANUAL_GALERI24_JUAL: ${{ inputs.galeri24_jual }}
+          MANUAL_GALERI24_BUYBACK: ${{ inputs.galeri24_buyback }}
+          MANUAL_UBS_JUAL: ${{ inputs.ubs_jual }}
+          MANUAL_UBS_BUYBACK: ${{ inputs.ubs_buyback }}
+        run: python3 fetch_gold_prices.py
+
+      - name: Simpan prices.json terbaru
+        run: |
+          git config user.name "MyGold Bot"
+          git config user.email "bot@mygold.local"
+          git add prices.json
+          git diff --staged --quiet || git commit -m "Update harga emas harian"
+          git push
