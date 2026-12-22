@@ -1,0 +1,148 @@
+{
+  "updated_at": "2026-12-22T09:00:00+07:00",
+  "date": "2026-12-22",
+  "source": "verified_2026_anchors (Kontan, Logam Mulia, Detik, Tribun Jabar, Kompas)",
+  "note": "Nilai null berarti data untuk tanggal/merek tersebut belum tersedia pada arsip ringkas dan tidak dikarang.",
+  "latest": {
+    "antam": {
+      "name": "Antam",
+      "jual": 2438000,
+      "buyback": 2187000,
+      "change_rp": -20000
+    },
+    "galeri24": {
+      "name": "Galeri24",
+      "jual": 2338000,
+      "buyback": null,
+      "change_rp": 5000
+    },
+    "ubs": {
+      "name": "UBS",
+      "jual": 2278000,
+      "buyback": null,
+      "change_rp": -25400
+    }
+  },
+  "history": [
+    {
+      "date": "2026-01-01",
+      "antam_jual": 2488000,
+      "antam_buyback": 2347000,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-03-01",
+      "antam_jual": 3085000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-03-25",
+      "antam_jual": 2850000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-04-01",
+      "antam_jual": 2902000,
+      "antam_buyback": 2587000,
+      "galeri24_jual": 2898000,
+      "ubs_jual": 2911000,
+      "source": "Kontan / Detik"
+    },
+    {
+      "date": "2026-06-01",
+      "antam_jual": 2799000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-06-24",
+      "antam_jual": 2655000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-06-30",
+      "antam_jual": 2630000,
+      "antam_buyback": 2335000,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-07-01",
+      "antam_jual": 2625000,
+      "antam_buyback": 2320000,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-09-01",
+      "antam_jual": 2664000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-09-24",
+      "antam_jual": 2605000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-10-01",
+      "antam_jual": 2595000,
+      "antam_buyback": 2391000,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kompas / Kontan"
+    },
+    {
+      "date": "2026-12-14",
+      "antam_jual": 2495000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-12-20",
+      "antam_jual": 2458000,
+      "antam_buyback": null,
+      "galeri24_jual": null,
+      "ubs_jual": null,
+      "source": "Kontan / Logam Mulia"
+    },
+    {
+      "date": "2026-12-21",
+      "antam_jual": 2458000,
+      "antam_buyback": 2187000,
+      "galeri24_jual": 2333000,
+      "ubs_jual": 2303400,
+      "source": "Kontan / Tribun Jabar"
+    },
+    {
+      "date": "2026-12-22",
+      "antam_jual": 2438000,
+      "antam_buyback": null,
+      "galeri24_jual": 2338000,
+      "ubs_jual": 2278000,
+      "source": "Tribun Jabar / Logam Mulia / Galeri24 / UBS"
+    }
+  ]
+}
