@@ -45,11 +45,6 @@ def fetch_json(url, timeout=20):
 
 
 def fetch_from_logammulia_api():
-    """
-    Sumber publik alternatif (API harga emas Indonesia / GitHub JSON).
-    Catatan: karena sumber publik gratis tidak resmi, skrip dilengkapi
-    validasi angka dan fallback ke input manual GitHub Actions.
-    """
     result = {}
     try:
         data = fetch_json("https://logam-mulia-api.vercel.app/prices/hargaemas-org")
@@ -65,7 +60,6 @@ def fetch_from_logammulia_api():
 
 
 def read_manual_overrides():
-    """Baca input manual opsional dari GitHub Actions (workflow_dispatch)."""
     overrides = {}
     mapping = {
         "antam": ("MANUAL_ANTAM_JUAL", "MANUAL_ANTAM_BUYBACK"),
@@ -93,27 +87,35 @@ def load_existing():
         "date": "",
         "source": "seed",
         "latest": {
-            "antam": {"name": "Antam", "jual": 2561000, "buyback": 2421000, "spread": 140000, "spread_pct": 5.5, "change_rp": 15000, "change_pct": 0.6},
-            "galeri24": {"name": "Galeri24", "jual": 2541000, "buyback": 2411000, "spread": 130000, "spread_pct": 5.1, "change_rp": 15000, "change_pct": 0.6},
-            "ubs": {"name": "UBS", "jual": 2535000, "buyback": 2405000, "spread": 130000, "spread_pct": 5.1, "change_rp": 10000, "change_pct": 0.4},
+            "antam": {"name": "Antam", "jual": 2438000, "buyback": 2187000, "spread": 251000, "spread_pct": 10.3, "change_rp": -20000, "change_pct": -0.8},
+            "galeri24": {"name": "Galeri24", "jual": 2338000, "buyback": None, "spread": None, "spread_pct": None, "change_rp": 5000, "change_pct": 0.2},
+            "ubs": {"name": "UBS", "jual": 2278000, "buyback": None, "spread": None, "spread_pct": None, "change_rp": -25400, "change_pct": -1.1},
         },
         "history": [],
     }
 
 
 def enrich_brand(name, prev, new_jual, new_buyback):
-    old_jual = prev.get("jual", new_jual)
-    spread = new_jual - new_buyback
-    spread_pct = round((spread / new_jual) * 100, 1) if new_jual else 0.0
-    change_rp = new_jual - old_jual
-    change_pct = round((change_rp / old_jual) * 100, 1) if old_jual else 0.0
+    old_jual = prev.get("jual")
+    if new_jual is not None and new_buyback is not None:
+        spread = int(new_jual - new_buyback)
+        spread_pct = round((spread / new_jual) * 100, 1) if new_jual else 0.0
+    else:
+        spread = None
+        spread_pct = None
+    if new_jual is not None and old_jual is not None:
+        change_rp = int(new_jual - old_jual)
+        change_pct = round((change_rp / old_jual) * 100, 1) if old_jual else 0.0
+    else:
+        change_rp = 0
+        change_pct = 0.0
     return {
         "name": name,
-        "jual": int(new_jual),
-        "buyback": int(new_buyback),
-        "spread": int(spread),
+        "jual": int(new_jual) if new_jual is not None else None,
+        "buyback": int(new_buyback) if new_buyback is not None else None,
+        "spread": spread,
         "spread_pct": spread_pct,
-        "change_rp": int(change_rp),
+        "change_rp": change_rp,
         "change_pct": change_pct,
     }
 
@@ -132,18 +134,22 @@ def main():
     new_latest = {}
 
     for key, label in names.items():
-        prev = latest_prev.get(key, {"jual": 2500000, "buyback": 2370000})
-        jual = prev["jual"]
-        buyback = prev["buyback"]
+        prev = latest_prev.get(key, {"jual": None, "buyback": None})
+        jual = prev.get("jual")
+        buyback = prev.get("buyback")
 
         if key in fetched:
-            jual = fetched[key].get("jual", jual)
-            buyback = fetched[key].get("buyback", buyback)
+            if fetched[key].get("jual") is not None:
+                jual = fetched[key]["jual"]
+            if fetched[key].get("buyback") is not None:
+                buyback = fetched[key]["buyback"]
             updated_brands.append(f"{label}(auto)")
 
         if key in overrides:
-            jual = overrides[key].get("jual", jual)
-            buyback = overrides[key].get("buyback", buyback)
+            if overrides[key].get("jual") is not None:
+                jual = overrides[key]["jual"]
+            if overrides[key].get("buyback") is not None:
+                buyback = overrides[key]["buyback"]
             updated_brands.append(f"{label}(manual)")
 
         new_latest[key] = enrich_brand(label, prev, jual, buyback)
