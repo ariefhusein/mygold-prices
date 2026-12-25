@@ -4,11 +4,11 @@
   "latest": {
     "antam": {
       "name": "Antam",
-      "jual": 2477000,
-      "buyback": 2171000,
-      "change_rp": 0,
+      "jual": 2442000,
+      "buyback": 2172000,
+      "change_rp": 2000,
       "date": "2026-12-25",
-      "change_pct": 0.0
+      "change_pct": 0.1
     },
     "galeri24": {
       "name": "Galeri24",
@@ -135,15 +135,15 @@
     },
     {
       "date": "2026-12-24",
-      "antam_jual": 2477000,
+      "antam_jual": 2440000,
       "antam_buyback": 2166000,
       "galeri24_jual": 2323000,
       "galeri24_buyback": 2189000
     },
     {
       "date": "2026-12-25",
-      "antam_jual": 2477000,
-      "antam_buyback": 2171000,
+      "antam_jual": 2442000,
+      "antam_buyback": 2172000,
       "galeri24_jual": 2329000,
       "galeri24_buyback": 2194000,
       "ubs_jual": 2271600,
