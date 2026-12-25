@@ -1,0 +1,12 @@
+name: Uji baca halaman
+on:
+  push:
+    branches: [uji-sumber]
+permissions:
+  contents: read
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 uji/uji.py
