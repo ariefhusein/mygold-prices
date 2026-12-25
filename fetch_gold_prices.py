@@ -27,6 +27,7 @@ ANTAM_URL = "https://www.hargaemas.com/"
 UBS_URL = "https://ubslifestyle.com/harga-buyback-hari-ini/"
 MIN_VALID_PRICE = 1_000_000
 MAX_VALID_PRICE = 10_000_000
+MAX_CHANGE = 0.10  # harga yang melompat lebih dari ini ditahan; isi tangan bila memang benar
 # Harga Antam ditolak bila selisihnya dari pembanding lebih dari ini
 MAX_ANTAM_GAP = 0.05
 
@@ -134,12 +135,31 @@ def read_manual_overrides(today):
         if jual or buyback:
             result[key] = {k: v for k, v in (("jual", jual), ("buyback", buyback)) if v}
             result[key]["date"] = today
+            result[key]["manual"] = True
     return result
+
+
+def is_plausible(key, new, old):
+    """Tahan harga yang tanggalnya mundur atau berubah lebih dari 10% dari harga terakhir."""
+    if new.get("manual"):
+        return True
+    if old.get("date") and new["date"] < old["date"]:
+        print(f"::warning::Harga {NAMES[key]} ditahan: tanggal {new['date']} lebih lama dari {old['date']}.")
+        return False
+    for field in ("jual", "buyback"):
+        if new.get(field) and old.get(field) and abs(new[field] / old[field] - 1) > MAX_CHANGE:
+            print(f"::error::Harga {NAMES[key]} ditahan: {field} {old[field]} menjadi {new[field]}.")
+            return False
+    return True
 
 
 def update(db, fetched):
     """Gabungkan harga baru ke isi prices.json."""
     latest = db.setdefault("latest", {})
+    fetched = {k: v for k, v in fetched.items() if is_plausible(k, v, latest.get(k, {}))}
+    if not fetched:
+        print("[GAGAL] Semua harga ditahan. prices.json tidak diubah.")
+        sys.exit(1)
     history = {h["date"]: h for h in db.get("history", [])}
     for key, new in fetched.items():
         day = history.setdefault(new["date"], {"date": new["date"]})
@@ -147,6 +167,7 @@ def update(db, fetched):
             if new.get(field):
                 day[f"{key}_{field}"] = new[field]
         entry = {**latest.get(key, {}), **new, "name": NAMES[key]}
+        entry.pop("manual", None)
         previous = next(
             (history[d][f"{key}_jual"] for d in sorted(history, reverse=True)
              if d < new["date"] and history[d].get(f"{key}_jual")),
@@ -158,7 +179,7 @@ def update(db, fetched):
         entry.pop("spread", None)
         entry.pop("spread_pct", None)
         latest[key] = entry
-    db["date"] = max(new["date"] for new in fetched.values())
+    db["date"] = max(entry["date"] for entry in latest.values() if entry.get("date"))
     db["history"] = [history[d] for d in sorted(history)][-365:]
     return db
 
