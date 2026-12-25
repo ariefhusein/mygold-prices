@@ -1,185 +1,167 @@
 """
 MyGold — Robot Update Harga Emas Harian (Gratis & Otomatis)
-Mengambil harga jual & buyback harian: Antam, Galeri24, dan UBS.
-Menyimpan hasil ke prices.json (termasuk riwayat harian 365 hari).
+Mengambil harga jual & buyback 1 gram dari:
+- Galeri24 : https://galeri24.co.id/harga-emas
+- UBS      : https://ubslifestyle.com/harga-buyback-hari-ini/
+- Antam    : harga Antam di Galeri 24, karena layanan harga di logammulia.com
+             menolak akses tanpa izin (401).
+
+Aturan:
+- Tanggal harga memakai tanggal yang tertulis di halaman, bukan tanggal robot berjalan.
+- Merek yang tidak didapat TIDAK dicatat sebagai harga hari itu.
+- Bila tidak ada satu pun harga yang didapat, robot berhenti dengan tanda gagal (merah)
+  supaya GitHub mengirim email pemberitahuan.
 """
 
 import json
 import os
 import re
 import sys
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.request import Request, urlopen
 
 WIB = timezone(timedelta(hours=7))
 DATA_FILE = "prices.json"
+GALERI24_URL = "https://galeri24.co.id/harga-emas"
+UBS_URL = "https://ubslifestyle.com/harga-buyback-hari-ini/"
 MIN_VALID_PRICE = 1_000_000
 MAX_VALID_PRICE = 10_000_000
 
-HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-    ),
-    "Accept": "application/json,text/html;q=0.9,*/*;q=0.8",
+NAMES = {"antam": "Antam", "galeri24": "Galeri24", "ubs": "UBS"}
+# kunci di prices.json -> id bagian di halaman Galeri 24
+GALERI24_SECTIONS = {"antam": "ANTAM", "galeri24": "GALERI 24"}
+MONTHS = {
+    name: i + 1
+    for i, name in enumerate(
+        ["januari", "februari", "maret", "april", "mei", "juni", "juli",
+         "agustus", "september", "oktober", "november", "desember"]
+    )
 }
-
-
-def valid_price(val):
-    try:
-        n = int(float(val))
-        return n if MIN_VALID_PRICE <= n <= MAX_VALID_PRICE else None
-    except Exception:
-        return None
+MONTHS.update({"january": 1, "february": 2, "march": 3, "may": 5, "june": 6,
+               "july": 7, "august": 8, "october": 10, "december": 12})
 
 
 def parse_rp(text):
     digits = re.sub(r"[^0-9]", "", str(text or ""))
-    return valid_price(digits) if digits else None
+    n = int(digits) if digits else 0
+    return n if MIN_VALID_PRICE <= n <= MAX_VALID_PRICE else None
 
 
-def fetch_json(url, timeout=20):
-    req = Request(url, headers=HEADERS)
-    with urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="ignore"))
+def text_cells(html):
+    return [" ".join(c.split()) for c in re.findall(r">([^<>]+)<", html) if c.strip()]
 
 
-def fetch_from_logammulia_api():
+def find_date(text):
+    for day, month, year in re.findall(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", text):
+        if month.lower() in MONTHS:
+            return f"{year}-{MONTHS[month.lower()]:02d}-{int(day):02d}"
+    return None
+
+
+def one_gram(cells, label):
+    """Baris 1 gram: [label, harga jual, harga buyback], beserta tanggalnya."""
+    date = find_date(" ".join(cells))
+    for i, cell in enumerate(cells[:-2]):
+        if cell.lower() == label and cells[i + 1].startswith("Rp"):
+            jual, buyback = parse_rp(cells[i + 1]), parse_rp(cells[i + 2])
+            if date and jual and buyback and buyback <= jual:
+                return {"jual": jual, "buyback": buyback, "date": date}
+            return None
+    return None
+
+
+def parse_galeri24(html):
+    parts = re.split(r'<div id="([^"]+)">', html)
+    sections = dict(zip(parts[1::2], parts[2::2]))
+    found = {k: one_gram(text_cells(sections.get(sid, "")), "1") for k, sid in GALERI24_SECTIONS.items()}
+    return {k: v for k, v in found.items() if v}
+
+
+def parse_ubs(html):
+    _, _, table = html.partition("Harga BuyBack UBS Gold Bar</h1>")
+    price = one_gram(text_cells(table), "1 gram")
+    return {"ubs": price} if price else {}
+
+
+def fetch_prices():
     result = {}
-    try:
-        data = fetch_json("https://logam-mulia-api.vercel.app/prices/hargaemas-org")
-        items = data.get("data", []) if isinstance(data, dict) else []
-        for item in items:
-            sell = valid_price(item.get("sell"))
-            buyback = valid_price(item.get("buy"))
-            if sell and buyback and "antam" not in result:
-                result["antam"] = {"jual": sell, "buyback": buyback}
-    except Exception as exc:
-        print(f"[INFO] Sumber publik Antam dilewati: {exc}")
+    for url, parse in ((GALERI24_URL, parse_galeri24), (UBS_URL, parse_ubs)):
+        try:
+            req = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; harga-emas-harian/1.0)"})
+            with urlopen(req, timeout=30) as resp:
+                result.update(parse(resp.read().decode("utf-8", errors="ignore")))
+        except Exception as exc:
+            print(f"[PERINGATAN] {url} gagal dibuka: {exc}")
     return result
 
 
-def read_manual_overrides():
-    overrides = {}
-    mapping = {
-        "antam": ("MANUAL_ANTAM_JUAL", "MANUAL_ANTAM_BUYBACK"),
-        "galeri24": ("MANUAL_GALERI24_JUAL", "MANUAL_GALERI24_BUYBACK"),
-        "ubs": ("MANUAL_UBS_JUAL", "MANUAL_UBS_BUYBACK"),
-    }
-    for brand, (k_jual, k_buy) in mapping.items():
-        jual = parse_rp(os.getenv(k_jual, ""))
-        buy = parse_rp(os.getenv(k_buy, ""))
-        if jual or buy:
-            overrides[brand] = {}
-            if jual:
-                overrides[brand]["jual"] = jual
-            if buy:
-                overrides[brand]["buyback"] = buy
-    return overrides
+def read_manual_overrides(today):
+    """Harga yang diisi tangan lewat tombol Run workflow."""
+    result = {}
+    for key in NAMES:
+        jual = parse_rp(os.getenv(f"MANUAL_{key.upper()}_JUAL", ""))
+        buyback = parse_rp(os.getenv(f"MANUAL_{key.upper()}_BUYBACK", ""))
+        if jual or buyback:
+            result[key] = {k: v for k, v in (("jual", jual), ("buyback", buyback)) if v}
+            result[key]["date"] = today
+    return result
 
 
-def load_existing():
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {
-        "updated_at": "",
-        "date": "",
-        "source": "seed",
-        "latest": {
-            "antam": {"name": "Antam", "jual": 2438000, "buyback": 2187000, "spread": 251000, "spread_pct": 10.3, "change_rp": -20000, "change_pct": -0.8},
-            "galeri24": {"name": "Galeri24", "jual": 2338000, "buyback": None, "spread": None, "spread_pct": None, "change_rp": 5000, "change_pct": 0.2},
-            "ubs": {"name": "UBS", "jual": 2278000, "buyback": None, "spread": None, "spread_pct": None, "change_rp": -25400, "change_pct": -1.1},
-        },
-        "history": [],
-    }
-
-
-def enrich_brand(name, prev, new_jual, new_buyback):
-    old_jual = prev.get("jual")
-    if new_jual is not None and new_buyback is not None:
-        spread = int(new_jual - new_buyback)
-        spread_pct = round((spread / new_jual) * 100, 1) if new_jual else 0.0
-    else:
-        spread = None
-        spread_pct = None
-    if new_jual is not None and old_jual is not None:
-        change_rp = int(new_jual - old_jual)
-        change_pct = round((change_rp / old_jual) * 100, 1) if old_jual else 0.0
-    else:
-        change_rp = 0
-        change_pct = 0.0
-    return {
-        "name": name,
-        "jual": int(new_jual) if new_jual is not None else None,
-        "buyback": int(new_buyback) if new_buyback is not None else None,
-        "spread": spread,
-        "spread_pct": spread_pct,
-        "change_rp": change_rp,
-        "change_pct": change_pct,
-    }
+def update(db, fetched):
+    """Gabungkan harga baru ke isi prices.json."""
+    latest = db.setdefault("latest", {})
+    history = {h["date"]: h for h in db.get("history", [])}
+    for key, new in fetched.items():
+        day = history.setdefault(new["date"], {"date": new["date"]})
+        for field in ("jual", "buyback"):
+            if new.get(field):
+                day[f"{key}_{field}"] = new[field]
+        entry = {**latest.get(key, {}), **new, "name": NAMES[key]}
+        previous = next(
+            (history[d][f"{key}_jual"] for d in sorted(history, reverse=True)
+             if d < new["date"] and history[d].get(f"{key}_jual")),
+            None,
+        )
+        change = entry["jual"] - previous if previous and entry.get("jual") else None
+        entry["change_rp"] = change
+        entry["change_pct"] = round(change / previous * 100, 1) if change is not None else None
+        entry.pop("spread", None)
+        entry.pop("spread_pct", None)
+        latest[key] = entry
+    db["date"] = max(new["date"] for new in fetched.values())
+    db["history"] = [history[d] for d in sorted(history)][-365:]
+    return db
 
 
 def main():
-    now_wib = datetime.now(WIB)
-    today_str = now_wib.strftime("%Y-%m-%d")
-    db = load_existing()
-    latest_prev = db.get("latest", {})
+    now = datetime.now(WIB)
+    fetched = fetch_prices()
+    for key, manual in read_manual_overrides(now.strftime("%Y-%m-%d")).items():
+        fetched[key] = {**fetched.get(key, {}), **manual}
 
-    fetched = fetch_from_logammulia_api()
-    overrides = read_manual_overrides()
+    if not fetched:
+        print("[GAGAL] Tidak ada harga yang didapat. prices.json tidak diubah.")
+        sys.exit(1)
+    for key in NAMES:
+        if key not in fetched:
+            print(f"[PERINGATAN] Harga {NAMES[key]} tidak ditemukan, harga lama dipertahankan.")
 
-    names = {"antam": "Antam", "galeri24": "Galeri24", "ubs": "UBS"}
-    updated_brands = []
-    new_latest = {}
-
-    for key, label in names.items():
-        prev = latest_prev.get(key, {"jual": None, "buyback": None})
-        jual = prev.get("jual")
-        buyback = prev.get("buyback")
-
-        if key in fetched:
-            if fetched[key].get("jual") is not None:
-                jual = fetched[key]["jual"]
-            if fetched[key].get("buyback") is not None:
-                buyback = fetched[key]["buyback"]
-            updated_brands.append(f"{label}(auto)")
-
-        if key in overrides:
-            if overrides[key].get("jual") is not None:
-                jual = overrides[key]["jual"]
-            if overrides[key].get("buyback") is not None:
-                buyback = overrides[key]["buyback"]
-            updated_brands.append(f"{label}(manual)")
-
-        new_latest[key] = enrich_brand(label, prev, jual, buyback)
-
-    if not updated_brands:
-        print("[PERINGATAN] Tidak ada pembaruan otomatis maupun manual hari ini. Data lama dipertahankan.")
-        sys.exit(0)
-
-    db["updated_at"] = now_wib.isoformat(timespec="seconds")
-    db["date"] = today_str
-    db["source"] = ", ".join(updated_brands)
-    db["latest"] = new_latest
-
-    history = [h for h in db.get("history", []) if h.get("date") != today_str]
-    history.append({
-        "date": today_str,
-        "antam_jual": new_latest["antam"]["jual"],
-        "antam_buyback": new_latest["antam"]["buyback"],
-        "galeri24_jual": new_latest["galeri24"]["jual"],
-        "galeri24_buyback": new_latest["galeri24"]["buyback"],
-        "ubs_jual": new_latest["ubs"]["jual"],
-        "ubs_buyback": new_latest["ubs"]["buyback"],
-    })
-    history.sort(key=lambda x: x["date"])
-    db["history"] = history[-365:]
-
+    with open(DATA_FILE, encoding="utf-8") as f:
+        db = json.load(f)
+    db = update(db, fetched)
+    db["updated_at"] = now.isoformat(timespec="seconds")
+    # File ini terbuka untuk umum: jangan tulis sumber harga di dalamnya
+    for key in ("source", "source_label", "note"):
+        db.pop(key, None)
+    for day in db["history"]:
+        day.pop("source", None)
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(db, f, ensure_ascii=False, indent=2)
-
-    print(f"[SUKSES] {today_str} diperbarui: {db['source']}")
+    print(f"[SUKSES] Harga {db['date']}: " + ", ".join(fetched))
+    if len(fetched) < len(NAMES):
+        # Data yang didapat tetap disimpan. Di aplikasi, merek yang gagal menampilkan tanggal harganya sendiri.
+        missing = ", ".join(NAMES[k] for k in NAMES if k not in fetched)
+        print(f"::warning::Harga {missing} tidak diperbarui hari ini.")
 
 
 if __name__ == "__main__":
