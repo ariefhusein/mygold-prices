@@ -3,8 +3,8 @@ MyGold — Robot Update Harga Emas Harian (Gratis & Otomatis)
 Mengambil harga jual & buyback 1 gram dari:
 - Galeri24 : https://galeri24.co.id/harga-emas
 - UBS      : https://ubslifestyle.com/harga-buyback-hari-ini/
-- Antam    : harga Antam di Galeri 24, karena layanan harga di logammulia.com
-             menolak akses tanpa izin (401).
+- Antam    : https://www.hargaemas.com/ (mencatat harga resmi logammulia.com, yang
+             menolak dibaca robot). Harga Antam di Galeri 24 hanya jadi pembanding.
 
 Aturan:
 - Tanggal harga memakai tanggal yang tertulis di halaman, bukan tanggal robot berjalan.
@@ -23,13 +23,16 @@ from urllib.request import Request, urlopen
 WIB = timezone(timedelta(hours=7))
 DATA_FILE = "prices.json"
 GALERI24_URL = "https://galeri24.co.id/harga-emas"
+ANTAM_URL = "https://www.hargaemas.com/"
 UBS_URL = "https://ubslifestyle.com/harga-buyback-hari-ini/"
 MIN_VALID_PRICE = 1_000_000
 MAX_VALID_PRICE = 10_000_000
+# Harga Antam ditolak bila selisihnya dari pembanding lebih dari ini
+MAX_ANTAM_GAP = 0.05
 
 NAMES = {"antam": "Antam", "galeri24": "Galeri24", "ubs": "UBS"}
 # kunci di prices.json -> id bagian di halaman Galeri 24
-GALERI24_SECTIONS = {"antam": "ANTAM", "galeri24": "GALERI 24"}
+GALERI24_SECTIONS = {"antam_pembanding": "ANTAM", "galeri24": "GALERI 24"}
 MONTHS = {
     name: i + 1
     for i, name in enumerate(
@@ -39,6 +42,7 @@ MONTHS = {
 }
 MONTHS.update({"january": 1, "february": 2, "march": 3, "may": 5, "june": 6,
                "july": 7, "august": 8, "october": 10, "december": 12})
+MONTHS.update({name[:3]: n for name, n in list(MONTHS.items())})
 
 
 def parse_rp(text):
@@ -77,6 +81,32 @@ def parse_galeri24(html):
     return {k: v for k, v in found.items() if v}
 
 
+def parse_antam(html):
+    """Kotak 'Emas Antam': tanggal, JUAL, BUYBACK, lalu harga dan perubahannya."""
+    m = re.search(
+        r"Emas Antam (\d{1,2} [A-Za-z]+ \d{4}) [\d:.]+ JUAL BUYBACK ([\d.]+) [+-]?[\d.]+ ([\d.]+) ",
+        " ".join(text_cells(html)),
+    )
+    if not m:
+        return {}
+    date, jual, buyback = find_date(m[1]), parse_rp(m[2]), parse_rp(m[3])
+    if not (date and jual and buyback and buyback <= jual):
+        return {}
+    return {"antam": {"jual": jual, "buyback": buyback, "date": date}}
+
+
+def check_antam(result):
+    """Buang harga Antam yang terlalu jauh dari pembanding, lalu buang pembandingnya."""
+    reference = result.pop("antam_pembanding", None)
+    antam = result.get("antam")
+    if antam and reference and any(
+        abs(antam[f] / reference[f] - 1) > MAX_ANTAM_GAP for f in ("jual", "buyback")
+    ):
+        print(f"[PERINGATAN] Harga Antam {antam} terlalu jauh dari pembanding {reference}, tidak dipakai.")
+        del result["antam"]
+    return result
+
+
 def parse_ubs(html):
     _, _, table = html.partition("Harga BuyBack UBS Gold Bar</h1>")
     price = one_gram(text_cells(table), "1 gram")
@@ -85,14 +115,14 @@ def parse_ubs(html):
 
 def fetch_prices():
     result = {}
-    for url, parse in ((GALERI24_URL, parse_galeri24), (UBS_URL, parse_ubs)):
+    for url, parse in ((GALERI24_URL, parse_galeri24), (ANTAM_URL, parse_antam), (UBS_URL, parse_ubs)):
         try:
             req = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; harga-emas-harian/1.0)"})
             with urlopen(req, timeout=30) as resp:
                 result.update(parse(resp.read().decode("utf-8", errors="ignore")))
         except Exception as exc:
             print(f"[PERINGATAN] {url} gagal dibuka: {exc}")
-    return result
+    return check_antam(result)
 
 
 def read_manual_overrides(today):

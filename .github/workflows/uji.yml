@@ -1,7 +1,8 @@
-name: Uji baca halaman
+name: Uji robot (tidak menyimpan harga)
 on:
   push:
     branches: [uji-sumber]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -9,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 uji/uji.py
+      - run: python3 -c "import fetch_gold_prices as f; print('HASIL', f.fetch_prices())"
