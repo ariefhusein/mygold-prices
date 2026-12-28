@@ -1,13 +1,13 @@
 {
-  "updated_at": "2026-12-27T10:37:48+07:00",
-  "date": "2026-12-27",
+  "updated_at": "2026-12-28T10:44:57+07:00",
+  "date": "2026-12-28",
   "latest": {
     "antam": {
       "name": "Antam",
       "jual": 2442000,
       "buyback": 2172000,
       "change_rp": 0,
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "change_pct": 0.0
     },
     "galeri24": {
@@ -15,16 +15,16 @@
       "jual": 2329000,
       "buyback": 2194000,
       "change_rp": 0,
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "change_pct": 0.0
     },
     "ubs": {
       "name": "UBS",
       "jual": 2276900,
       "buyback": 2139000,
-      "change_rp": 5300,
-      "date": "2026-12-27",
-      "change_pct": 0.2
+      "change_rp": 0,
+      "date": "2026-12-28",
+      "change_pct": 0.0
     }
   },
   "history": [
@@ -160,6 +160,15 @@
     },
     {
       "date": "2026-12-27",
+      "galeri24_jual": 2329000,
+      "galeri24_buyback": 2194000,
+      "ubs_jual": 2276900,
+      "ubs_buyback": 2139000,
+      "antam_jual": 2442000,
+      "antam_buyback": 2172000
+    },
+    {
+      "date": "2026-12-28",
       "galeri24_jual": 2329000,
       "galeri24_buyback": 2194000,
       "ubs_jual": 2276900,
